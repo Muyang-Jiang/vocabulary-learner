@@ -5,11 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Vocabulary Learner</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='study.css') }}">
-  <script src="{{ url_for('static', filename='study.js') }}" defer></script>
+  <script type="module" src="{{ url_for('static', filename='study.js') }}"></script>
 </head>
 <body>
   <main>
-    <header><h1>Vocabulary Learner</h1></header>
+    <header class="page-header">
+      <h1>Vocabulary Learner</h1>
+      {% include '_study-nav.html' %}
+    </header>
     <section class="study" aria-label="Flashcards">
       <div class="card-meta" id="card-toolbar" hidden>
         <span id="position"></span>
@@ -49,30 +52,7 @@
       <p id="review-status" class="status" role="status"></p>
     </section>
 
-    <dialog id="card-editor" aria-labelledby="edit-title">
-      <form id="edit-form">
-        <h2 id="edit-title">Edit card</h2>
-        <fieldset id="edit-fields">
-          <label for="edit-term">Term</label>
-          <textarea id="edit-term" rows="2" dir="auto" required></textarea>
-          <div class="edit-list">
-            <h3>Translations</h3>
-            <div id="edit-translations"></div>
-            <button type="button" id="add-translation">Add translation</button>
-          </div>
-          <div class="edit-list">
-            <h3>Examples</h3>
-            <div id="edit-examples"></div>
-            <button type="button" id="add-example">Add example</button>
-          </div>
-          <div class="edit-actions">
-            <button type="button" id="cancel-edit">Cancel</button>
-            <button type="submit" class="primary">Save card</button>
-          </div>
-        </fieldset>
-        <p id="edit-status" class="status" role="status"></p>
-      </form>
-    </dialog>
+    {% include '_card-editor.html' %}
 
     <details class="source"{% if not cards %} open{% endif %}>
       <summary>Markdown source</summary>

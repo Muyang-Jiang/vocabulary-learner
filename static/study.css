@@ -1,4 +1,4 @@
-/* A single-column study layout that adapts to narrow screens. */
+/* Shared styling for the local flashcards and vocabulary table. */
 :root {
   color-scheme: light;
   --ink: #172842;
@@ -15,6 +15,12 @@
 body { margin: 0; }
 main { width: min(100% - 2rem, 48rem); margin: 2.5rem auto; }
 h1 { font: 600 clamp(2rem, 6vw, 3.25rem)/1.1 Georgia, serif; margin: 0 0 1.5rem; }
+.page-header { margin-bottom: 1.25rem; }
+.page-header h1 { margin-bottom: .85rem; }
+.study-nav { display: inline-flex; gap: .25rem; padding: .25rem; border: 1px solid var(--line); border-radius: .65rem; background: white; }
+.study-nav a { border-radius: .4rem; padding: .3rem .7rem; color: var(--muted); font-size: .875rem; text-decoration: none; }
+.study-nav a:hover, .study-nav a[aria-current="page"] { color: var(--accent); background: #e8f2ff; }
+.study-nav a[aria-current="page"] { font-weight: 650; }
 .study, .source { border: 1px solid var(--line); border-radius: 1rem; padding: clamp(1rem, 4vw, 1.75rem); background: white; }
 .source { margin-top: 1rem; }
 .card-meta, .controls { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .75rem; }
@@ -53,6 +59,40 @@ input { flex: 1 1 15rem; min-width: 0; }
 #edit-fields textarea { display: block; width: 100%; margin: 0 0 .4rem; padding: .45rem .6rem; border: 1px solid var(--line); border-radius: .45rem; color: inherit; font: inherit; resize: vertical; }
 .edit-list button { font-size: .85rem; }
 .edit-actions { display: flex; justify-content: flex-end; gap: .5rem; margin-top: 1rem; }
+
+.vocabulary-page { width: min(100% - 2rem, 72rem); }
+.vocabulary-panel { border: 1px solid var(--line); border-radius: 1rem; background: white; }
+.vocabulary-tools { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; padding: 1rem 1.25rem; }
+.vocabulary-tools label { display: grid; gap: .3rem; margin: 0; color: var(--muted); }
+.vocabulary-tools label:first-child { flex: 1 1 15rem; max-width: 28rem; }
+.vocabulary-tools select { border: 1px solid var(--line); border-radius: .45rem; padding: .5rem .75rem; color: var(--ink); background: white; font: inherit; }
+.vocabulary-tools input { width: 100%; color: var(--ink); }
+#vocabulary-count { margin: 0 0 .55rem auto; font-variant-numeric: tabular-nums; }
+.table-scroll { overflow-x: auto; border-radius: 0 0 1rem 1rem; }
+.table-scroll:focus-visible { outline-offset: -2px; }
+.vocabulary-table { width: 100%; min-width: 40rem; border-collapse: collapse; text-align: start; font-size: .93rem; }
+.vocabulary-table :is(th, td) { padding: .85rem 1.25rem; border-top: 1px solid var(--line); vertical-align: top; text-align: start; overflow-wrap: anywhere; }
+.vocabulary-table thead th { background: #edf5ff; color: var(--muted); font-size: .85rem; }
+.vocabulary-table tbody th { width: 23%; color: var(--ink); font-weight: 650; }
+.vocabulary-table td:nth-child(2) { width: 29%; }
+.vocabulary-table td:nth-child(3) { width: 33%; color: var(--muted); }
+.vocabulary-table tbody tr:hover { background: #f7faff; }
+.vocabulary-edit { width: 100%; padding: .15rem .25rem; border-color: transparent; background: transparent; text-align: start; font-weight: inherit; overflow-wrap: anywhere; }
+.vocabulary-edit:hover, .vocabulary-edit:focus-visible { background: #edf5ff; }
+.cell-value { display: block; white-space: pre-wrap; }
+.cell-value + .cell-value { margin-top: .4rem; }
+.cell-editor { display: grid; gap: .4rem; }
+.cell-editor :is(input, textarea) { display: block; width: 100%; padding: .25rem .4rem; border: 1px solid var(--line); border-radius: .35rem; color: var(--ink); background: white; font: inherit; }
+.cell-editor textarea { resize: vertical; }
+.cell-editor textarea + textarea { margin-top: .35rem; }
+.cell-editor-actions { display: flex; flex-wrap: wrap; gap: .3rem; }
+.cell-editor-actions button { padding: .2rem .4rem; font-size: .78rem; }
+.mastery-label { max-width: 100%; padding: .16rem .35rem; border: 1px solid transparent; border-radius: 1rem; color: #455770; background: #edf2f8; font: 650 .78rem system-ui, sans-serif; cursor: pointer; }
+.mastery-label option { color: var(--ink); background: white; }
+.mastery-label.mastered { color: #16634a; background: #e3f5ed; }
+.mastery-label.practice { color: #814a12; background: #fff0d9; }
+.vocabulary-empty { margin: 0; padding: 1rem 1.25rem; }
+.vocabulary-empty a { color: var(--accent); }
 
 @media (max-width: 32rem) {
   main { margin: 1.25rem auto; }

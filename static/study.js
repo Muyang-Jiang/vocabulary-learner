@@ -1,4 +1,6 @@
 /* Render flashcards and send study and import actions to the local app. */
+import { createCardEditor, post } from "./card-editor.js";
+
 const byId = (id) => document.getElementById(id);
 const shuffle = byId("shuffle");
 const studyFilter = byId("study-filter");
@@ -13,17 +15,6 @@ let shuffled = false;
 let unmasteredOnly = false;
 let sourceBusy = false;
 let savedSource = byId("source").value;
-
-async function post(path, data) {
-  const response = await fetch(path, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(data),
-  });
-  const result = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(result.error || "The request failed. Try again.");
-  return result;
-}
 
 function showList(id, values) {
   const items = values.map((value) => {
@@ -163,68 +154,16 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
-function addEditorField(containerId, label, value = "") {
-  // Separate fields keep a multiline translation or example together.
-  const field = document.createElement("textarea");
-  field.rows = 2;
-  field.dir = "auto";
-  field.value = value;
-  field.placeholder = label;
-  field.setAttribute("aria-label", label);
-  byId(containerId).append(field);
-  return field;
-}
-
 if (editor && editButton) {
-  const fields = byId("edit-fields");
-  const status = byId("edit-status");
-  const termInput = byId("edit-term");
-  const readFields = (id) => Array.from(byId(id).querySelectorAll("textarea"), (field) => field.value.trim()).filter(Boolean);
-
+  const openEditor = createCardEditor(editor);
   editButton.addEventListener("click", () => {
     const card = cards[index];
-    termInput.value = card.term;
-    for (const [id, label, values] of [
-      ["edit-translations", "Translation", card.translations],
-      ["edit-examples", "Example", card.examples],
-    ]) {
-      byId(id).replaceChildren();
-      (values.length ? values : [""]).forEach((value) => addEditorField(id, label, value));
-    }
-    status.textContent = "";
-    editor.showModal();
-    termInput.focus();
-  });
-
-  byId("add-translation").addEventListener("click", () => addEditorField("edit-translations", "Translation").focus());
-  byId("add-example").addEventListener("click", () => addEditorField("edit-examples", "Example").focus());
-  byId("cancel-edit").addEventListener("click", () => editor.close());
-  editor.addEventListener("cancel", (event) => {
-    if (fields.disabled) event.preventDefault();
-  });
-
-  byId("edit-form").addEventListener("submit", async (event) => {
-    event.preventDefault();
-    if (fields.disabled) return;
-    const card = cards[index];
-    fields.disabled = true;
-    status.textContent = "Saving card…";
-    try {
-      const entry = await post(`/api/cards/${encodeURIComponent(card.id)}/edit`, {
-        term: termInput.value.trim(),
-        translations: readFields("edit-translations"),
-        examples: readFields("edit-examples"),
-      });
+    openEditor(card, (entry) => {
       Object.assign(card, entry);
       revealed = true;
-      editor.close();
       byId("review-status").textContent = "Card saved.";
       renderCard();
-    } catch (error) {
-      status.textContent = error.message;
-    } finally {
-      fields.disabled = false;
-    }
+    });
   });
 }
 

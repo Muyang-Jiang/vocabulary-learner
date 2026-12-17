@@ -12,7 +12,7 @@
 # ├── progress.json
 # │   └── <entry_id> (same key as in vocabulary.json)
 # │       ├── review_count: integer
-# │       ├── last_reviewed_at: datetime string
+# │       ├── last_reviewed_at: datetime string or null
 # │       └── mastered: boolean
 # └── metadata.json
 #     └── <relative Markdown path>
@@ -66,7 +66,7 @@ class StudyProgress(BaseModel):
     """Store the review count and latest result for one vocabulary entry."""
 
     review_count: int
-    last_reviewed_at: datetime
+    last_reviewed_at: datetime | None
     mastered: bool
 
 
@@ -195,9 +195,9 @@ def edit_entry(data_dir: Path, entry_id: str, changes: dict[str, object]) -> Voc
         current = vocabulary[entry_id]
         updated = VocabularyEntry.model_validate({
             **current.model_dump(),
-            "term": changes.get("term"),
-            "translations": changes.get("translations"),
-            "examples": changes.get("examples"),
+            "term": changes.get("term", current.term),
+            "translations": changes.get("translations", current.translations),
+            "examples": changes.get("examples", current.examples),
         })
         identity = updated.id
         if identity != current.id and any(
@@ -206,6 +206,24 @@ def edit_entry(data_dir: Path, entry_id: str, changes: dict[str, object]) -> Voc
             raise ValueError("A card with this term already exists.")
         vocabulary[entry_id] = updated
         _write(path, VOCABULARY.dump_json(vocabulary, indent=2))
+        return updated
+
+
+def set_mastery(data_dir: Path, entry_id: str, mastered: bool) -> StudyProgress:
+    """Change mastery without recording a review or changing its timestamp."""
+    with _lock(data_dir):
+        if entry_id not in VOCABULARY.validate_json(_read(data_dir / "vocabulary.json")):
+            raise KeyError(entry_id)
+        path = data_dir / "progress.json"
+        progress = PROGRESS.validate_json(_read(path))
+        current = progress.get(entry_id)
+        updated = StudyProgress(
+            review_count=current.review_count if current else 0,
+            last_reviewed_at=current.last_reviewed_at if current else None,
+            mastered=mastered,
+        )
+        progress[entry_id] = updated
+        _write(path, PROGRESS.dump_json(progress, indent=2))
         return updated
 
 

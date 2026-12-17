@@ -1,0 +1,24 @@
+<dialog id="card-editor" aria-labelledby="edit-title">
+  <form id="edit-form">
+    <h2 id="edit-title">Edit card</h2>
+    <fieldset id="edit-fields">
+      <label for="edit-term">Term</label>
+      <textarea id="edit-term" rows="2" dir="auto" required></textarea>
+      <div class="edit-list">
+        <h3>Translations</h3>
+        <div id="edit-translations"></div>
+        <button type="button" id="add-translation">Add translation</button>
+      </div>
+      <div class="edit-list">
+        <h3>Examples</h3>
+        <div id="edit-examples"></div>
+        <button type="button" id="add-example">Add example</button>
+      </div>
+      <div class="edit-actions">
+        <button type="button" id="cancel-edit">Cancel</button>
+        <button type="submit" class="primary">Save card</button>
+      </div>
+    </fieldset>
+    <p id="edit-status" class="status" role="status"></p>
+  </form>
+</dialog>

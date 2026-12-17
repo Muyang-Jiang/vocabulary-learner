@@ -20,3 +20,5 @@ Run `python importer.py`. Each file's new or changed Markdown sections are sent 
 Run `python app.py` and open `http://127.0.0.1:5000`. Under **Markdown source**, enter the full path to a local folder, save it, and select **Import Markdown**. The browser uses the same local settings as the command-line importer.
 
 Use **Show answer** or Space to flip a card. Use **Previous**, **Next**, or the arrow keys to move through the deck. Select **Study again** or **Mastered** to record a review.
+
+Open **Vocabulary** in the header to browse saved words, meanings, examples, and mastery. Search the table by text or filter it by mastery. Click a word, meaning, or example cell to edit it in place. Use the Mastery dropdown to change the status without counting another review.

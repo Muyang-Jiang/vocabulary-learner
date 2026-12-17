@@ -9,7 +9,7 @@
 | `data/config.json` | JSON object read by the CLI | `source_directory` is the path to scan. The CLI looks up this field and passes it to `Path()`. |
 | LLM response content | JSON object with a `sections` map from request numbers to entry arrays | Each entry supplies an original term, its language, a kind, translations, and examples. The importer uses the request numbers to assign section labels. [Extraction prompt](../prompts/extract.md) |
 | `vocabulary.json` | Stored entry key → `VocabularyEntry` | `term` and `source_language` are required nonblank strings. `translations` and `examples` are required string lists. `kind` is `word`, `phrase`, or `sentence`. `sections` is a list of heading or Obsidian reference strings. |
-| `progress.json` | Stored entry key → `StudyProgress` | `review_count` is an integer. `last_reviewed_at` is a datetime serialized as a JSON string. `mastered` is the latest review's boolean. |
+| `progress.json` | Stored entry key → `StudyProgress` | `review_count` is an integer. `last_reviewed_at` is a datetime serialized as a JSON string, or `null` when mastery was set before the first review. `mastered` is the current mastery status. |
 | `metadata.json` | Relative source path → `ImportMetadata` | `content_hash` is the SHA-256 digest of the raw file. `section_hashes` maps each heading to the SHA-256 digests of its parsed bodies. An empty heading represents text before the first heading. `imported_at` records the time of the successful import. |
 
 The three stores live under `data_dir`. Missing store files load as empty maps. Invalid JSON or invalid record fields raise validation errors. The review and import writers generate timestamps in UTC. A vocabulary entry may have no progress record until its first review.

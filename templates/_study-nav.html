@@ -1,0 +1,4 @@
+<nav class="study-nav" aria-label="Study views">
+  <a href="{{ url_for('index') }}"{% if request.endpoint == 'index' %} aria-current="page"{% endif %}>Flashcards</a>
+  <a href="{{ url_for('vocabulary_table') }}"{% if request.endpoint == 'vocabulary_table' %} aria-current="page"{% endif %}>Vocabulary</a>
+</nav>

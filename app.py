@@ -1,4 +1,4 @@
-"""Serve the local flashcard page and its JSON actions."""
+"""Serve the local study views and their JSON actions."""
 
 from pathlib import Path
 
@@ -13,6 +13,7 @@ from storage import (
     read_vocabulary,
     record_review,
     save_source_directory,
+    set_mastery,
 )
 
 
@@ -42,6 +43,11 @@ def create_app(data_dir: Path | None = None) -> Flask:
     def index():
         """Render the flashcards with the last saved source directory."""
         return render_template("index.html", cards=cards(), source=read_source_directory(data_dir))
+
+    @app.get("/vocabulary")
+    def vocabulary_table():
+        """Show saved vocabulary and mastery in an editable table."""
+        return render_template("vocabulary.html", cards=cards())
 
     @app.post("/api/source")
     def save_source():
@@ -87,8 +93,8 @@ def create_app(data_dir: Path | None = None) -> Flask:
     def edit_card(entry_id: str):
         """Save the editable text fields for the current card."""
         data = request.get_json()
-        if not isinstance(data, dict):
-            return jsonify(error="Enter a term and provide lists of translations and examples."), 400
+        if not isinstance(data, dict) or not {"term", "translations", "examples"}.intersection(data):
+            return jsonify(error="Provide a term, translations, or examples to edit."), 400
         try:
             entry = edit_entry(data_dir, entry_id, data)
         except KeyError:
@@ -98,6 +104,19 @@ def create_app(data_dir: Path | None = None) -> Flask:
         except ValueError as error:
             return jsonify(error=str(error)), 409
         return jsonify(entry.model_dump())
+
+    @app.post("/api/cards/<entry_id>/mastery")
+    def update_mastery(entry_id: str):
+        """Set the mastery status without counting a review."""
+        data = request.get_json()
+        mastered = data.get("mastered") if isinstance(data, dict) else None
+        if not isinstance(mastered, bool):
+            return jsonify(error="Choose whether the card is mastered."), 400
+        try:
+            progress = set_mastery(data_dir, entry_id, mastered)
+        except KeyError:
+            return jsonify(error="This card could not be found."), 404
+        return jsonify(progress.model_dump(mode="json"))
 
     return app
 

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vocabulary | Vocabulary Learner</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='study.css') }}">
+  <script type="module" src="{{ url_for('static', filename='vocabulary.js') }}"></script>
+</head>
+<body>
+  <main class="vocabulary-page">
+    <header class="page-header">
+      <h1>Vocabulary</h1>
+      {% include '_study-nav.html' %}
+    </header>
+    {% if cards %}
+    <section class="vocabulary-panel" aria-label="Vocabulary table">
+      <div class="vocabulary-tools">
+        <label>
+          <span>Search</span>
+          <input type="search" id="vocabulary-search" placeholder="Search words, meanings, or examples">
+        </label>
+        <label>
+          <span>Mastery</span>
+          <select id="mastery-filter">
+            <option value="all">All entries</option>
+            <option value="mastered">Mastered</option>
+            <option value="practice">Needs practice</option>
+            <option value="unreviewed">Unreviewed</option>
+          </select>
+        </label>
+        <p id="vocabulary-count" class="muted" role="status">{{ cards | length }} entries</p>
+      </div>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Vocabulary entries">
+        <table class="vocabulary-table">
+          <thead>
+            <tr>
+              <th scope="col">Word</th>
+              <th scope="col">Meaning</th>
+              <th scope="col">Examples</th>
+              <th scope="col">Mastery</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for card in cards %}
+            {% set mastery = 'unreviewed' if not card.progress else ('mastered' if card.progress.mastered else 'practice') %}
+            <tr data-card-id="{{ card.id }}" data-mastery="{{ mastery }}">
+              <th scope="row" lang="{{ card.source_language }}"><button type="button" class="vocabulary-edit" data-field="term" title="Edit word"><span class="cell-value" dir="auto">{{ card.term }}</span></button></th>
+              {% for field, label in [('translations', 'meaning'), ('examples', 'examples')] %}
+              <td>
+                <button type="button" class="vocabulary-edit" data-field="{{ field }}" title="Edit {{ label }}">
+                  {% for item in card[field] | select %}
+                  <span class="cell-value" dir="auto">{{ item }}</span>
+                  {% else %}
+                  <span class="muted">—</span>
+                  {% endfor %}
+                </button>
+              </td>
+              {% endfor %}
+              <td>
+                <select class="mastery-label {{ mastery }}" aria-label="Change mastery">
+                  {% if mastery == 'unreviewed' %}<option value="unreviewed" selected disabled>Unreviewed</option>{% endif %}
+                  <option value="mastered"{% if mastery == 'mastered' %} selected{% endif %}>Mastered</option>
+                  <option value="practice"{% if mastery == 'practice' %} selected{% endif %}>Needs practice</option>
+                </select>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p id="vocabulary-no-results" class="vocabulary-empty muted" hidden>No entries match your search or filter.</p>
+      <p id="vocabulary-status" class="vocabulary-empty status" role="status"></p>
+    </section>
+    {% else %}
+    <p class="vocabulary-panel vocabulary-empty">No entries yet. Import a Markdown folder from <a href="{{ url_for('index') }}">Flashcards</a>.</p>
+    {% endif %}
+  </main>
+</body>
+</html>
