@@ -13,4 +13,10 @@ LLM_API_KEY=your-api-key
 LLM_MODEL=your-model
 ```
 
-Run `python importer.py`. The command sends changed Markdown sections to the configured endpoint and prints the result for each file. Failed files can be retried with the same command.
+Run `python importer.py`. Each file's new or changed Markdown sections are sent together in one request to the configured endpoint. The command prints the result for each file. Failed files can be retried with the same command. Existing file-level cache records can be upgraded without model calls when the source file still matches its last imported version.
+
+## Study in the browser
+
+Run `python app.py` and open `http://127.0.0.1:5000`. Under **Markdown source**, enter the full path to a local folder, save it, and select **Import Markdown**. The browser uses the same local settings as the command-line importer.
+
+Use **Show answer** or Space to flip a card. Use **Previous**, **Next**, or the arrow keys to move through the deck. Select **Study again** or **Mastered** to record a review.

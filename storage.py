@@ -17,6 +17,7 @@
 # └── metadata.json
 #     └── <relative Markdown path>
 #         ├── content_hash: string
+#         ├── section_hashes: section title → list of content hashes
 #         └── imported_at: datetime string
 
 import hashlib
@@ -74,6 +75,7 @@ class ImportMetadata(BaseModel):
 
     content_hash: str
     imported_at: datetime
+    section_hashes: dict[str, list[str]] | None = None
 
 
 ENTRIES = TypeAdapter(list[VocabularyEntry])
@@ -126,15 +128,45 @@ def read_metadata(data_dir: Path) -> dict[str, ImportMetadata]:
         return METADATA.validate_json(_read(data_dir / "metadata.json"))
 
 
-def save_import(data_dir: Path, source: str, content_hash: str, payload: object) -> None:
-    """Validate the LLM output (payload) and merge to old data, then record the source file's content hash."""
+def read_source_directory(data_dir: Path) -> str:
+    """Read the configured Markdown directory from the local settings file."""
+    with _lock(data_dir):
+        config = json.loads(_read(data_dir / "config.json"))
+        return config.get("source_directory", "")
+
+
+def save_source_directory(data_dir: Path, source_directory: str) -> None:
+    """Save the source directory while preserving other local settings."""
+    with _lock(data_dir):
+        path = data_dir / "config.json"
+        config = json.loads(_read(path))
+        config["source_directory"] = source_directory
+        _write(path, json.dumps(config, ensure_ascii=False, indent=2).encode("utf-8"))
+
+
+def save_import(
+    data_dir: Path,
+    source: str,
+    content_hash: str,
+    payload: object,
+    *,
+    section_hashes: dict[str, list[str]] | None = None,
+) -> None:
+    """Merge validated entries, then save the file and section hashes."""
     entries = ENTRIES.validate_python(payload)
-    imported = ImportMetadata(content_hash=content_hash, imported_at=datetime.now(timezone.utc))
+    imported = ImportMetadata(
+        content_hash=content_hash,
+        imported_at=datetime.now(timezone.utc),
+        section_hashes=section_hashes,
+    )
     with _lock(data_dir):
         vocabulary_path = data_dir / "vocabulary.json"
         metadata_path = data_dir / "metadata.json"
         vocabulary = VOCABULARY.validate_json(_read(vocabulary_path))
         metadata = METADATA.validate_json(_read(metadata_path))
+        previous = metadata.get(source)
+        if not entries and previous and previous.content_hash == content_hash:
+            imported.imported_at = previous.imported_at
         # Reuse old keys so entries saved with a target language keep their review history.
         saved_ids = {entry.id: key for key, entry in vocabulary.items()}
         for entry in entries:
@@ -150,8 +182,31 @@ def save_import(data_dir: Path, source: str, content_hash: str, payload: object)
             })
         metadata[source] = imported
         # Save vocabulary first so a failed metadata write leaves the import eligible for retry.
-        _write(vocabulary_path, VOCABULARY.dump_json(vocabulary, indent=2))
+        if entries:
+            _write(vocabulary_path, VOCABULARY.dump_json(vocabulary, indent=2))
         _write(metadata_path, METADATA.dump_json(metadata, indent=2))
+
+
+def edit_entry(data_dir: Path, entry_id: str, changes: dict[str, object]) -> VocabularyEntry:
+    """Update the card text while keeping its stored ID and review history."""
+    with _lock(data_dir):
+        path = data_dir / "vocabulary.json"
+        vocabulary = VOCABULARY.validate_json(_read(path))
+        current = vocabulary[entry_id]
+        updated = VocabularyEntry.model_validate({
+            **current.model_dump(),
+            "term": changes.get("term"),
+            "translations": changes.get("translations"),
+            "examples": changes.get("examples"),
+        })
+        identity = updated.id
+        if identity != current.id and any(
+            key != entry_id and entry.id == identity for key, entry in vocabulary.items()
+        ):
+            raise ValueError("A card with this term already exists.")
+        vocabulary[entry_id] = updated
+        _write(path, VOCABULARY.dump_json(vocabulary, indent=2))
+        return updated
 
 
 def record_review(data_dir: Path, entry_id: str, mastered: bool) -> StudyProgress:

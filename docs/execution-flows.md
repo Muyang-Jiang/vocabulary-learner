@@ -21,21 +21,21 @@ sequenceDiagram
     Store-->>Import: Source path to ImportMetadata map
     loop Each sorted Markdown file
         Import->>Import: Read raw bytes and compute SHA-256
-        alt Saved hash matches
+        alt Saved file hash matches and section cache exists
             Import->>Import: Set result to skipped
-        else New or changed file
+        else New or changed file, or cache upgrade
             Import->>Import: Decode UTF-8 with optional BOM and split sections
-            loop Each nonempty section
-                Import->>Extract: extract_entries(body)
-                Extract->>API: POST model, system prompt, and section body
+            Import->>Import: Collect sections whose title and body hash missed the cache
+            opt At least one section needs extraction
+                Import->>Extract: extract_entries(changed_sections)
+                Extract->>API: POST model, system prompt, and numbered sections
                 API-->>Extract: Chat Completions response
-                Extract->>Extract: Parse first choice and validate entries
+                Extract->>Extract: Validate all section results and attach local titles
                 Extract-->>Import: list of VocabularyEntry
-                Import->>Import: Assign section labels and collect entries
             end
-            Import->>Store: save_import(data_dir, source, content_hash, entries)
+            Import->>Store: save_import with entries and file and section hashes
             Store-->>Import: None after vocabulary and metadata writes
-            Import->>Import: Set result to imported
+            Import->>Import: Set result to imported or skipped for a cache upgrade
         end
     end
     Import-->>CLI: dict of relative source paths to results
@@ -44,7 +44,7 @@ sequenceDiagram
 
 - `import_markdown()` recursively scans for `*.md` and skips symlink and non-file candidates. `source` is the path relative to the configured directory, using forward slashes. The input notes are only read.
 - `markdown_sections(text)` yields `(title, body)` pairs. It uses a line-based pattern for Markdown headings and standalone Obsidian links such as `[[Note#Heading]]`. Empty bodies are omitted. A body before the first heading gets an empty title, so its entries receive an empty `sections` list. The title is attached locally after extraction.
-- `extract_entries(markdown)` requests JSON-object mode with a 60-second timeout passed to `urlopen()`. It requires `finish_reason == "stop"`, parses the JSON string at `choices[0].message.content`, and validates the `entries` list, including an explicit `kind` on every entry. A file that yields zero entries can still be recorded as imported.
+- `extract_entries(sections)` requests JSON-object mode with a 60-second timeout passed to `urlopen()`. It requires `finish_reason == "stop"`, parses the JSON string at `choices[0].message.content`, and validates the vocabulary list for every requested section number. Each entry needs an explicit `kind`. A section with no entries returns an empty list.
 - A per-file `OSError`, `HTTPException`, or `ValueError` produces `failed (ExceptionType)` and scanning continues. This covers timeouts raised as `OSError` and Pydantic validation errors. If extraction fails in any section, `save_import()` is never called for that file. The CLI prints the normal JSON summary with exit status 1 when any file failed, and exits 0 otherwise.
 - Failures outside the per-file handler can stop the entire command. For example, invalid configuration, a malformed metadata store at startup, or missing LLM settings when extraction starts produce the CLI's `Import could not start` message. The LLM settings are only checked when a section reaches `extract_entries()`.
 

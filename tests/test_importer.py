@@ -1,7 +1,9 @@
 """Exercise the Markdown import pipeline using a simulated HTTP response."""
 
+import hashlib
 import json
 from io import BytesIO
+from urllib.error import HTTPError
 
 import pytest
 
@@ -19,22 +21,28 @@ ENTRY = {
 
 @pytest.fixture
 def api(monkeypatch):
-    """Record submitted sections and return a valid response for each one."""
+    """Record each request and return valid results in reverse section order."""
     monkeypatch.setenv("LLM_API_URL", "https://example.invalid/v1/chat/completions")
     monkeypatch.setenv("LLM_API_KEY", "test-key")
     monkeypatch.setenv("LLM_MODEL", "test-model")
-    bodies = []
+    requests = []
 
     def respond(request, timeout):
         payload = json.loads(request.data)
         assert payload["response_format"] == {"type": "json_object"}
-        bodies.append(payload["messages"][1]["content"])
-        content = json.dumps({"entries": [ENTRY]})
-        envelope = {"choices": [{"finish_reason": "stop", "message": {"content": content}}]}
-        return BytesIO(json.dumps(envelope).encode())
+        sections = json.loads(payload["messages"][1]["content"])["sections"]
+        requests.append(list(sections.values()))
+        return section_response({number: [ENTRY] for number in reversed(sections)})
 
     monkeypatch.setattr(importer, "urlopen", respond)
-    return bodies
+    return requests
+
+
+def section_response(sections):
+    """Wrap the section results in a successful Chat Completions response."""
+    content = json.dumps({"sections": sections})
+    envelope = {"choices": [{"finish_reason": "stop", "message": {"content": content}}]}
+    return BytesIO(json.dumps(envelope).encode())
 
 
 def test_project_env_supplies_defaults_without_overriding_process_env(tmp_path, api, monkeypatch):
@@ -58,8 +66,8 @@ def test_project_env_supplies_defaults_without_overriding_process_env(tmp_path, 
         return respond(request, timeout)
 
     monkeypatch.setattr(importer, "urlopen", check_settings)
-    importer.extract_entries("bereitstellen")
-    assert api == ["bereitstellen"]
+    importer.extract_entries([("", "bereitstellen")])
+    assert api == [["bereitstellen"]]
 
 
 def test_import_preserves_sections_and_skips_unchanged_files(tmp_path, api):
@@ -75,12 +83,68 @@ def test_import_preserves_sections_and_skips_unchanged_files(tmp_path, api):
     entry, = read_vocabulary(tmp_path).values()
     assert entry.sections == ["Document#Risks", "Review"]
     assert entry.translations == ["provide 交付"]
-    assert api == ["bereitstellen - provide 交付", "bereitstellen"]
+    assert api == [["bereitstellen - provide 交付", "bereitstellen"]]
     assert path.read_bytes() == original
 
 
-@pytest.mark.parametrize("failure", ["timeout", "invalid"])
-def test_failed_section_keeps_old_data_and_allows_retry(tmp_path, api, monkeypatch, failure):
+def test_import_sends_only_new_and_changed_sections(tmp_path, api):
+    """Keep cached sections even when they move elsewhere in the file."""
+    source = tmp_path / "notes"
+    source.mkdir()
+    path = source / "Words.md"
+    path.write_text("# First\na\n# Second\nb\n# Repeated\nc\n# Repeated\nd\n", encoding="utf-8")
+    importer.import_markdown(source, tmp_path)
+    api.clear()
+
+    path.write_text(
+        "# Second\nb\n# First\na\na new line\n# Repeated\nd\n# Repeated\nc\n# Third\ne\n# Fourth\nf\n",
+        encoding="utf-8",
+    )
+    assert importer.import_markdown(source, tmp_path) == {"Words.md": "imported"}
+    assert api == [["a\na new line", "e", "f"]]
+    assert importer.import_markdown(source, tmp_path) == {"Words.md": "skipped"}
+    assert api == [["a\na new line", "e", "f"]]
+
+
+def test_unchanged_legacy_file_seeds_section_cache_without_api_calls(tmp_path, api):
+    """Upgrade existing file-level metadata before the next document edit."""
+    source = tmp_path / "notes"
+    source.mkdir()
+    path = source / "Words.md"
+    path.write_text("# First\n original\n# Second\n stable\n", encoding="utf-8")
+    metadata = {"Words.md": {
+        "content_hash": hashlib.sha256(path.read_bytes()).hexdigest(),
+        "imported_at": "2026-01-01T00:00:00Z",
+    }}
+    (tmp_path / "metadata.json").write_text(json.dumps(metadata), encoding="utf-8")
+
+    assert importer.import_markdown(source, tmp_path) == {"Words.md": "skipped"}
+    assert api == []
+    assert set(read_metadata(tmp_path)["Words.md"].section_hashes) == {"First", "Second"}
+
+    path.write_text("# First\n updated\n# Second\n stable\n", encoding="utf-8")
+    assert importer.import_markdown(source, tmp_path) == {"Words.md": "imported"}
+    assert api == [["updated"]]
+
+
+def test_http_error_reports_status_and_hint_without_response_body(tmp_path, api, monkeypatch):
+    """Keep the HTTP status visible when the provider rejects a request."""
+    source = tmp_path / "notes"
+    source.mkdir()
+    (source / "Words.md").write_text("bereitstellen", encoding="utf-8")
+
+    def reject(request, timeout):
+        raise HTTPError(request.full_url, 404, "Not Found", {}, BytesIO(b"private response"))
+
+    monkeypatch.setattr(importer, "urlopen", reject)
+    assert importer.import_markdown(source, tmp_path) == {
+        "Words.md": "failed (HTTP 404) — check LLM_API_URL and LLM_MODEL",
+    }
+    assert read_metadata(tmp_path) == {}
+
+
+@pytest.mark.parametrize("failure", ["timeout", "invalid", "missing"])
+def test_failed_batch_keeps_old_data_and_allows_retry(tmp_path, api, monkeypatch, failure):
     source = tmp_path / "notes"
     source.mkdir()
     path = source / "Words.md"
@@ -89,20 +153,16 @@ def test_failed_section_keeps_old_data_and_allows_retry(tmp_path, api, monkeypat
     original_metadata = read_metadata(tmp_path)
     original_vocabulary = read_vocabulary(tmp_path)
     path.write_text("# First\nupdated\n# Second\nnew\n", encoding="utf-8")
-    respond = importer.urlopen
-
-    def fail_second_section(request, timeout):
-        if json.loads(request.data)["messages"][1]["content"] == "new":
-            if failure == "timeout":
-                raise TimeoutError("API timed out")
-            entry = {key: value for key, value in ENTRY.items() if key != "kind"}
-            content = json.dumps({"entries": [entry]})
-            envelope = {"choices": [{"finish_reason": "stop", "message": {"content": content}}]}
-            return BytesIO(json.dumps(envelope).encode())
-        return respond(request, timeout)
+    def fail_batch(request, timeout):
+        if failure == "timeout":
+            raise TimeoutError("API timed out")
+        if failure == "missing":
+            return section_response({"1": [ENTRY]})
+        entry = {key: value for key, value in ENTRY.items() if key != "kind"}
+        return section_response({"1": [ENTRY], "2": [entry]})
 
     with monkeypatch.context() as patch:
-        patch.setattr(importer, "urlopen", fail_second_section)
+        patch.setattr(importer, "urlopen", fail_batch)
         assert importer.import_markdown(source, tmp_path)["Words.md"].startswith("failed")
 
     assert read_metadata(tmp_path) == original_metadata

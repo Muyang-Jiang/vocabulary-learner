@@ -1,31 +1,37 @@
 # Architecture
 
-The current working tree implements a local Markdown import command and a Python API for reading vocabulary and recording reviews. `python importer.py` is the command-line entry point. The Flask app, browser flashcards, and Docker deployment described in [PROJECT.md](../PROJECT.md) and [PLAN.md](../PLAN.md) are plans. This guide describes the working-tree code.
+`python app.py` serves the browser flashcards at `127.0.0.1:5000`. The browser and `python importer.py` use the same Markdown import pipeline and local JSON files. The Docker deployment is the next phase in the [development plan](../PLAN.md).
 
 ## System boundary
 
 ```mermaid
 flowchart LR
-    User["Developer or CLI user"] --> CLI["python importer.py"]
-    User --> Store["storage.py Python API"]
-    Notes["Local Markdown directory"] --> CLI
-    Config["data/config.json, environment, .env"] --> CLI
-    CLI --> Store
-    CLI -->|System prompt and section body| LLM["Configured Chat Completions endpoint"]
-    LLM -->|Extraction response| CLI
+    User["Learner"] --> Browser["Browser flashcards"]
+    Browser --> App["app.py Flask routes"]
+    User --> CLI["python importer.py"]
+    CLI --> Importer["Markdown import pipeline"]
+    App --> Importer
+    App --> Store["storage.py Python API"]
+    Notes["Local Markdown directory"] --> Importer
+    Config["data/config.json, environment, .env"] --> Importer
+    Importer --> Store
+    Importer -->|System prompt and changed sections| LLM["Configured Chat Completions endpoint"]
+    LLM -->|Extraction response| Importer
     Store <-->|Reads and writes| Files["Local vocabulary, progress, and metadata JSON"]
 ```
 
-The command reads `data/config.json` relative to `importer.py`. A relative `source_directory` resolves from the process's working directory. The CLI uses the project's `data/` directory for persistence. Python callers pass an explicit `data_dir` to the import and storage functions.
+The browser saves the full source folder path in `data/config.json`, and both entry points read it from there. Both use the project's `data/` directory by default. Python callers can pass an explicit `data_dir` to the app factory, importer, and storage functions.
 
-The LLM endpoint is the only external service called by the current code. `extract_entries()` sends the section body and the system prompt to the configured full URL, using a model name and bearer credential. `LLM_API_URL`, `LLM_API_KEY`, and `LLM_MODEL` come from the process environment with project-root `.env` fallbacks. Review operations use the local filesystem.
+The LLM endpoint is the only external service called by the current code. `extract_entries()` sends the system prompt and the numbered, changed sections of one file in a single request, using a model name and bearer credential. The response includes a vocabulary list for each section number. `LLM_API_URL`, `LLM_API_KEY`, and `LLM_MODEL` come from the process environment with project-root `.env` fallbacks. Review operations use the local filesystem.
 
 ## Modules and dependencies
 
 | Path | Responsibility |
 | --- | --- |
-| [importer.py](../importer.py) | Reads CLI configuration, discovers Markdown files, detects changes, splits sections, calls the endpoint, and attaches section labels. `import_markdown()` is the callable entry point for the same pipeline. |
-| [storage.py](../storage.py) | Owns the Pydantic models, stable entry identity, JSON validation, locking, merge rules, and review updates. Its public operations include `read_vocabulary()`, `read_progress()`, `read_metadata()`, `save_import()`, and `record_review()`. |
+| [app.py](../app.py) | Renders the flashcard page and serves JSON actions for saving a folder, importing Markdown, and recording a review. |
+| [templates/index.html](../templates/index.html), [static/study.js](../static/study.js), [static/study.css](../static/study.css) | Render the page, manage card navigation and reveal state, and display import and review results. |
+| [importer.py](../importer.py) | Discovers Markdown files, detects changes, splits sections, calls the endpoint, and attaches section labels. `import_markdown()` serves both entry points. |
+| [storage.py](../storage.py) | Owns the local folder setting, Pydantic models, stable entry identity, JSON validation, locking, merge rules, and review updates. |
 | [prompts/extract.md](../prompts/extract.md) | Supplies the model's extraction instructions and expected JSON shape. `extract_entries()` reads it at request time. |
 | [tests/test_importer.py](../tests/test_importer.py), [tests/test_storage.py](../tests/test_storage.py) | Exercise imports using simulated HTTP responses and exercise persistence with temporary JSON files. |
 
@@ -33,6 +39,8 @@ Arrows point from a module to what it uses. This diagram omits standard-library 
 
 ```mermaid
 flowchart TD
+    App["app.py"] --> Importer["importer.py"]
+    App --> Storage["storage.py"]
     ImporterTests["tests/test_importer.py"] --> Importer["importer.py"]
     ImporterTests --> Storage["storage.py"]
     StorageTests["tests/test_storage.py"] --> Storage
@@ -53,7 +61,7 @@ flowchart TD
 
 | Verified behavior | Implication or assumption |
 | --- | --- |
-| Only changed files go through extraction. The cache key is the relative source path plus the hash of raw bytes. | Changing the prompt or model leaves existing cache hits valid. Switching to a directory with identical relative paths and bytes can also reuse the same records. |
+| The importer checks the hash of each file, then checks each section in a changed file by title and body hash. | Changing the prompt or model leaves existing cache hits valid. An unchanged file with legacy metadata can gain section hashes without model calls. |
 | Imports add to existing entries and preserve saved keys. The metadata maps source paths to hashes, while vocabulary entries store section labels. | The saved data cannot attribute individual translations or examples to their original files. Editing, renaming, or deleting notes can leave old vocabulary and section labels behind. |
 | The import lock covers the entire scan, including model requests. Storage uses a separate lock for each JSON read or read-modify-write operation. | Concurrent imports wait for one another, including during network delays. Reviews can proceed during extraction and may wait during a storage operation. Callers that read vocabulary and progress separately can observe them at different moments. |
 | Storage validates whole JSON collections and replaces each written file in full. | This is straightforward for a small local dataset. Read and write costs grow with collection size. A metadata write failure can leave new vocabulary on disk with the previous success hash. |

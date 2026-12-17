@@ -1,0 +1,61 @@
+/* A single-column study layout that adapts to narrow screens. */
+:root {
+  color-scheme: light;
+  --ink: #172842;
+  --muted: #52647a;
+  --line: #d2e0f0;
+  --accent: #1755a6;
+  font: 1rem/1.5 system-ui, sans-serif;
+  color: var(--ink);
+  background: #f2f7fd;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; }
+main { width: min(100% - 2rem, 48rem); margin: 2.5rem auto; }
+h1 { font: 600 clamp(2rem, 6vw, 3.25rem)/1.1 Georgia, serif; margin: 0 0 1.5rem; }
+.study, .source { border: 1px solid var(--line); border-radius: 1rem; padding: clamp(1rem, 4vw, 1.75rem); background: white; }
+.source { margin-top: 1rem; }
+.card-meta, .controls { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .75rem; }
+.card-meta { align-items: center; color: var(--muted); font-size: .85rem; }
+.card-options { display: flex; align-items: center; gap: .35rem; }
+#kind { text-transform: capitalize; }
+.card { position: relative; margin: .75rem 0 1rem; padding: 1.25rem; border-radius: .75rem; text-align: center; background: #e8f2ff; }
+#term { margin: .25rem 0 1.25rem; padding-inline: 1.55rem; font: 500 clamp(1.5rem, 4vw, 2.35rem)/1.2 Georgia, serif; overflow-wrap: anywhere; }
+#answer { border-top: 1px solid var(--line); margin-bottom: 1rem; }
+#answer ul { padding: 0; list-style: none; overflow-wrap: anywhere; }
+#examples { color: var(--muted); font-style: italic; }
+.muted { color: var(--muted); font-size: .875rem; overflow-wrap: anywhere; }
+.controls > div, .source-controls { display: flex; flex-wrap: wrap; gap: .5rem; }
+.keys { margin-bottom: 0; }
+button, input { border: 1px solid var(--line); border-radius: .45rem; padding: .5rem .75rem; color: inherit; font: inherit; }
+button { cursor: pointer; background: #fff; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+.shuffle { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; padding: 0; border-color: transparent; background: transparent; }
+.shuffle[aria-pressed="true"] { color: var(--accent); background: #e8f2ff; }
+.study-filter { padding: .25rem .55rem; }
+.study-filter[aria-pressed="true"] { color: var(--accent); background: #e8f2ff; }
+button:disabled { opacity: .55; cursor: default; }
+.primary { color: white; background: var(--accent); border-color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+summary { cursor: pointer; font-weight: 650; }
+label { display: block; margin: .75rem 0 .35rem; font-size: .875rem; }
+input { flex: 1 1 15rem; min-width: 0; }
+.status { margin: .75rem 0 0; color: var(--accent); }
+.status:empty, #import-results:empty { display: none; }
+.edit-card { position: absolute; inset: .45rem .45rem auto auto; display: grid; place-items: center; width: 2rem; height: 2rem; padding: 0; border-color: transparent; color: var(--muted); background: transparent; }
+#card-editor { width: min(100% - 2rem, 32rem); max-height: calc(100dvh - 2rem); padding: 1.25rem; border: 1px solid var(--line); border-radius: .85rem; color: var(--ink); }
+#card-editor::backdrop { background: rgb(23 40 66 / 45%); }
+#edit-title { margin: 0 0 .75rem; }
+#edit-fields { min-width: 0; margin: 0; padding: 0; border: 0; }
+.edit-list h3 { margin: .85rem 0 .35rem; font-size: .875rem; }
+#edit-fields textarea { display: block; width: 100%; margin: 0 0 .4rem; padding: .45rem .6rem; border: 1px solid var(--line); border-radius: .45rem; color: inherit; font: inherit; resize: vertical; }
+.edit-list button { font-size: .85rem; }
+.edit-actions { display: flex; justify-content: flex-end; gap: .5rem; margin-top: 1rem; }
+
+@media (max-width: 32rem) {
+  main { margin: 1.25rem auto; }
+  .controls > div { flex: 1 1 100%; }
+  .controls button { flex: 1; }
+}

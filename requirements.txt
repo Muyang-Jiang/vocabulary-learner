@@ -1,3 +1,4 @@
 filelock>=3,<4
+Flask>=3.1,<4
 pydantic>=2,<3
 python-dotenv>=1,<2
